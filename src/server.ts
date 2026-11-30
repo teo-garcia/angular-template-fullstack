@@ -11,6 +11,7 @@ import express, { type Response } from 'express'
 import { createHealthyHealthResponse } from './lib/health'
 import { securityHeaders } from './lib/security-headers'
 import { setupTelemetry, startTracing } from './lib/telemetry'
+import { parseTrustProxyHeaders } from './lib/trust-proxy-headers'
 
 const browserDistFolder = join(import.meta.dirname, '../browser')
 
@@ -18,8 +19,9 @@ await startTracing()
 
 export function createApp(
   angularApp = new AngularNodeAppEngine({
-    // TODO: This is a security-sensitive option. Remove if not needed. For more information, see https://angular.dev/best-practices/security#configuring-trusted-proxy-headers
-    trustProxyHeaders: ['x-forwarded-host', 'x-forwarded-proto'],
+    trustProxyHeaders: parseTrustProxyHeaders(
+      process.env['NG_TRUST_PROXY_HEADERS']
+    ),
   })
 ) {
   const app = express()

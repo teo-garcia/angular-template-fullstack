@@ -98,6 +98,7 @@ Copy `.env.example` and adjust values as needed.
 | `NODE_ENV`                    | Runtime environment                                                |
 | `NG_APP_PUBLIC_URL`           | Canonical URL for SEO metadata                                     |
 | `NG_ALLOWED_HOSTS`            | Comma-separated additional hostnames allowed for server rendering  |
+| `NG_TRUST_PROXY_HEADERS`      | Comma-separated proxy headers to trust (empty by default)          |
 | `METRICS_ENABLED`             | Set to `false` to disable `/api/metrics` (enabled by default)      |
 | `OTEL_ENABLED`                | Set to `true` to enable OpenTelemetry traces (disabled by default) |
 | `OTEL_SERVICE_NAME`           | Trace service name (defaults to `angular-template-fullstack`)      |
@@ -106,11 +107,16 @@ Copy `.env.example` and adjust values as needed.
 Angular permits `localhost`, `127.0.0.1`, and `[::1]` by default. Set
 `NG_ALLOWED_HOSTS` to the deployment hostnames (without ports), for example
 `example.com,www.example.com`. Angular combines these with the local hosts and
-validates both `Host` and `X-Forwarded-Host`. Include internal hostnames used by
+validates hostnames used for rendering. Include internal hostnames used by
 Kubernetes services and load-balancer health checks; wildcard subdomains such as
 `*.example.com` are supported. Configure this variable in Docker too. An
 incorrect host makes pages return HTTP 400, while `/api/health` still returns
 200; check page requests as well as health checks when deploying.
+
+Proxy headers are untrusted by default. Set `NG_TRUST_PROXY_HEADERS` only when
+the app is behind a trusted proxy that overwrites them. The supported names are
+`x-forwarded-host`, `x-forwarded-proto`, `x-forwarded-port`, and
+`x-forwarded-prefix`; unsupported names are ignored with a startup warning.
 
 ---
 
