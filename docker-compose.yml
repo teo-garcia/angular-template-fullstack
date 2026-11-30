@@ -8,6 +8,7 @@ services:
     environment:
       NODE_ENV: development
       PORT: 3000
+      NG_ALLOWED_HOSTS: "${NG_ALLOWED_HOSTS:-}"
     ports:
       - "${APP_PORT:-3000}:3000"
     volumes:

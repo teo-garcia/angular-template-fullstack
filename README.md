@@ -97,10 +97,17 @@ Copy `.env.example` and adjust values as needed.
 | `PORT`                        | Production server port                                             |
 | `NODE_ENV`                    | Runtime environment                                                |
 | `NG_APP_PUBLIC_URL`           | Canonical URL for SEO metadata                                     |
+| `NG_ALLOWED_HOSTS`            | Comma-separated additional hostnames allowed for server rendering  |
 | `METRICS_ENABLED`             | Set to `false` to disable `/api/metrics` (enabled by default)      |
 | `OTEL_ENABLED`                | Set to `true` to enable OpenTelemetry traces (disabled by default) |
 | `OTEL_SERVICE_NAME`           | Trace service name (defaults to `angular-template-fullstack`)      |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP collector base URL for HTTP trace export                      |
+
+Angular permits `localhost` and `127.0.0.1` by default. Set `NG_ALLOWED_HOSTS`
+to the deployment hostnames (without ports), for example
+`example.com,www.example.com`. Angular combines these with the local hosts and
+rejects other hosts with HTTP 400. Configure the public hostname in Docker with
+this environment variable as well.
 
 ---
 

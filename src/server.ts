@@ -61,6 +61,13 @@ app.use(
  * Handle all other requests by rendering the Angular application.
  */
 app.use((req, res, next) => {
+  try {
+    decodeURIComponent(req.path)
+  } catch {
+    res.sendStatus(400)
+    return
+  }
+
   angularApp
     .handle(req)
     .then((response) => {
