@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { parseTrustProxyHeaders } from './trust-proxy-headers'
+import {
+  isForwardedHostAllowed,
+  parseTrustProxyHeaders,
+} from './trust-proxy-headers'
 
 describe('parseTrustProxyHeaders', () => {
   it('accepts only supported headers, normalizes them, and warns on others', () => {
@@ -23,5 +26,17 @@ describe('parseTrustProxyHeaders', () => {
     } finally {
       warn.mockRestore()
     }
+  })
+
+  it('validates forwarded hostnames without trusting them for URL construction', () => {
+    expect(isForwardedHostAllowed('localhost:43126', undefined)).toBe(true)
+    expect(isForwardedHostAllowed('evil.example.net', undefined)).toBe(false)
+    expect(isForwardedHostAllowed('app.example.com', '*.example.com')).toBe(
+      true
+    )
+    expect(isForwardedHostAllowed('example.com', '*.example.com')).toBe(false)
+    expect(
+      isForwardedHostAllowed('localhost@evil.example.net', undefined)
+    ).toBe(false)
   })
 })

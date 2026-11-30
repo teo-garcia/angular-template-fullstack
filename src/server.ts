@@ -11,7 +11,10 @@ import express, { type Response } from 'express'
 import { createHealthyHealthResponse } from './lib/health'
 import { securityHeaders } from './lib/security-headers'
 import { setupTelemetry, startTracing } from './lib/telemetry'
-import { parseTrustProxyHeaders } from './lib/trust-proxy-headers'
+import {
+  isForwardedHostAllowed,
+  parseTrustProxyHeaders,
+} from './lib/trust-proxy-headers'
 
 const browserDistFolder = join(import.meta.dirname, '../browser')
 
@@ -70,6 +73,14 @@ export function createApp(
    * Handle all other requests by rendering the Angular application.
    */
   app.use((req, res, next) => {
+    const forwardedHost = req.get('x-forwarded-host')
+    if (
+      forwardedHost &&
+      !isForwardedHostAllowed(forwardedHost, process.env['NG_ALLOWED_HOSTS'])
+    ) {
+      res.sendStatus(400)
+      return
+    }
     try {
       decodeURIComponent(req.path)
     } catch {

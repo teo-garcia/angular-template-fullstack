@@ -20,3 +20,33 @@ export function parseTrustProxyHeaders(value: string | undefined): string[] {
   }
   return trusted
 }
+
+export function isForwardedHostAllowed(
+  value: string,
+  extraHosts: string | undefined
+): boolean {
+  const host = value.split(',')[0]?.trim()
+  if (!host || !URL.canParse(`http://${host}`)) return false
+  const url = new URL(`http://${host}`)
+  if (
+    url.pathname !== '/' ||
+    url.search ||
+    url.hash ||
+    url.username ||
+    url.password
+  )
+    return false
+  const allowed = [
+    'localhost',
+    '127.0.0.1',
+    '[::1]',
+    ...(extraHosts?.split(',') ?? []),
+  ]
+  return allowed.some((entry) => {
+    const pattern = entry.trim().toLowerCase()
+    return (
+      pattern === url.hostname ||
+      (pattern.startsWith('*.') && url.hostname.endsWith(pattern.slice(1)))
+    )
+  })
+}
