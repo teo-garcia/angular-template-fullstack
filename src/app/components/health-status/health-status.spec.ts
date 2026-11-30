@@ -1,7 +1,9 @@
 import { provideHttpClient, withFetch } from '@angular/common/http'
 import { TestBed } from '@angular/core/testing'
-import { provideAngularQuery } from '@tanstack/angular-query-experimental'
-import { QueryClient } from '@tanstack/query-core'
+import {
+  provideAngularQuery,
+  QueryClient,
+} from '@tanstack/angular-query-experimental'
 
 import { HealthStatus } from './health-status'
 

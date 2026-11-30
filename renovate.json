@@ -1,5 +1,4 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Dependency automation is disabled while this repository is planned",
-  "enabled": false
+  "extends": ["github>teo-garcia/templates//renovate/active"]
 }

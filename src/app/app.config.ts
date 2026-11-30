@@ -8,9 +8,11 @@ import {
   withEventReplay,
 } from '@angular/platform-browser'
 import { provideRouter } from '@angular/router'
-import { provideTanStackQuery } from '@tanstack/angular-query-experimental'
+import {
+  provideTanStackQuery,
+  QueryClient,
+} from '@tanstack/angular-query-experimental'
 import { withDevtools } from '@tanstack/angular-query-experimental/devtools'
-import { QueryClient } from '@tanstack/query-core'
 
 import { routes } from './app.routes'
 

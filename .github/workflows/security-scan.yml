@@ -1,16 +1,12 @@
 name: Security Scan
 
 on:
+  push:
+    branches: [main]
   schedule:
     - cron: "0 9 * * 1"
   pull_request:
     branches: [main]
-    paths:
-      - ".github/workflows/security-scan.yml"
-      - "docker/**"
-      - "docker-compose.yml"
-      - "package.json"
-      - "pnpm-lock.yaml"
   workflow_dispatch:
 
 concurrency:
@@ -18,51 +14,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  trivy-scan:
-    name: Trivy Vulnerability Scan
-    runs-on: ubuntu-latest
+  shared-security:
+    name: Shared security policy
     permissions:
       contents: read
       security-events: write
-
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Run Trivy vulnerability scanner in fs mode
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          scan-type: "fs"
-          scan-ref: "."
-          format: "sarif"
-          output: "trivy-fs-results.sarif"
-          severity: "CRITICAL,HIGH"
-
-      - name: Upload Trivy results to GitHub Security
-        uses: github/codeql-action/upload-sarif@v4
-        if: always()
-        with:
-          sarif_file: "trivy-fs-results.sarif"
-          category: "trivy-fs"
-
-      - name: Run Trivy config scanner on Dockerfile
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          scan-type: "config"
-          scan-ref: "./docker/Dockerfile"
-          format: "sarif"
-          output: "trivy-docker-results.sarif"
-          severity: "CRITICAL,HIGH"
-
-      - name: Upload Docker scan results
-        uses: github/codeql-action/upload-sarif@v4
-        if: always()
-        with:
-          sarif_file: "trivy-docker-results.sarif"
-          category: "trivy-docker"
+    uses: teo-garcia/templates/.github/workflows/reusable-security.yml@e0aa52f1d25edeac907bf1dcf2243af4d958e5e0 # delivery-v0.2.0
+    with:
+      fail-on-findings: true
 
   npm-audit:
     name: NPM Audit
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v6
 
@@ -78,4 +44,20 @@ jobs:
 
       - name: Run npm audit
         run: pnpm audit --audit-level=high
-        continue-on-error: true
+
+  security:
+    name: Security
+    if: always()
+    needs: [shared-security, npm-audit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Require successful security checks
+        env:
+          SHARED_SECURITY_RESULT: ${{ needs.shared-security.result }}
+          AUDIT_RESULT: ${{ needs.npm-audit.result }}
+        run: |
+          test "$SHARED_SECURITY_RESULT" = success
+          test "$AUDIT_RESULT" = success
