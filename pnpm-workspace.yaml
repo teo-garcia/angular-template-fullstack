@@ -4,6 +4,7 @@ allowBuilds:
   lmdb: true
   msgpackr-extract: true
   msw: true
+  protobufjs: false
 
 overrides:
   "brace-expansion@>=5.0.0 <5.0.12": "5.1.0"

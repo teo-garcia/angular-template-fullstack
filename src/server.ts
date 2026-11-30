@@ -6,15 +6,18 @@ import {
   isMainModule,
   writeResponseToNodeResponse,
 } from '@angular/ssr/node'
-import express from 'express'
+import express, { type Response } from 'express'
 
 import { createHealthyHealthResponse } from './lib/health'
 import { securityHeaders } from './lib/security-headers'
+import { setupTelemetry } from './lib/telemetry'
 
 const browserDistFolder = join(import.meta.dirname, '../browser')
 
 const app = express()
 const angularApp = new AngularNodeAppEngine()
+
+setupTelemetry(app)
 
 app.use((_req, res, next) => {
   for (const header of securityHeaders) {
@@ -48,6 +51,9 @@ app.use(
     maxAge: '1y',
     index: false,
     redirect: false,
+    setHeaders: (res) => {
+      ;(res as Response).locals['telemetryRoute'] = '/*'
+    },
   })
 )
 
@@ -57,9 +63,13 @@ app.use(
 app.use((req, res, next) => {
   angularApp
     .handle(req)
-    .then((response) =>
-      response ? writeResponseToNodeResponse(response, res) : next()
-    )
+    .then((response) => {
+      if (!response) return next()
+      if (response.status < 400) {
+        res.locals['telemetryRoute'] = req.path === '/' ? '/' : '/**'
+      }
+      return writeResponseToNodeResponse(response, res)
+    })
     .catch(next)
 })
 

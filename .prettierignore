@@ -11,3 +11,5 @@ pnpm-lock.yaml
 package-lock.json
 yarn.lock
 next-env.d.ts
+
+.pnpm-store/
