@@ -10,81 +10,96 @@ import express, { type Response } from 'express'
 
 import { createHealthyHealthResponse } from './lib/health'
 import { securityHeaders } from './lib/security-headers'
-import { setupTelemetry } from './lib/telemetry'
+import { setupTelemetry, startTracing } from './lib/telemetry'
 
 const browserDistFolder = join(import.meta.dirname, '../browser')
 
-const app = express()
-const angularApp = new AngularNodeAppEngine()
+await startTracing()
 
-setupTelemetry(app)
+export function createApp(angularApp = new AngularNodeAppEngine()) {
+  const app = express()
 
-app.use((_req, res, next) => {
-  for (const header of securityHeaders) {
-    res.setHeader(header.key, header.value)
-  }
+  app.use((_req, res, next) => {
+    for (const header of securityHeaders) {
+      res.setHeader(header.key, header.value)
+    }
 
-  next()
-})
-
-app.get('/api/health', (_req, res) => {
-  res.status(200).json(createHealthyHealthResponse())
-})
-
-/**
- * Example Express Rest API endpoints can be defined here.
- * Uncomment and define endpoints as necessary.
- *
- * Example:
- * ```ts
- * app.get('/api/{*splat}', (req, res) => {
- *   // Handle API request
- * });
- * ```
- */
-
-/**
- * Serve static files from /browser
- */
-app.use(
-  express.static(browserDistFolder, {
-    maxAge: '1y',
-    index: false,
-    redirect: false,
-    setHeaders: (res) => {
-      ;(res as Response).locals['telemetryRoute'] = '/*'
-    },
+    next()
   })
-)
 
-/**
- * Handle all other requests by rendering the Angular application.
- */
-app.use((req, res, next) => {
-  try {
-    decodeURIComponent(req.path)
-  } catch {
-    res.sendStatus(400)
-    return
-  }
+  setupTelemetry(app)
 
-  angularApp
-    .handle(req)
-    .then((response) => {
-      if (!response) return next()
-      if (response.status < 400) {
-        res.locals['telemetryRoute'] = req.path === '/' ? '/' : '/**'
-      }
-      return writeResponseToNodeResponse(response, res)
+  app.get('/api/health', (_req, res) => {
+    res.status(200).json(createHealthyHealthResponse())
+  })
+
+  /**
+   * Example Express Rest API endpoints can be defined here.
+   * Uncomment and define endpoints as necessary.
+   *
+   * Example:
+   * ```ts
+   * app.get('/api/{*splat}', (req, res) => {
+   *   // Handle API request
+   * });
+   * ```
+   */
+
+  /**
+   * Serve static files from /browser
+   */
+  app.use(
+    express.static(browserDistFolder, {
+      maxAge: '1y',
+      index: false,
+      redirect: false,
+      setHeaders: (res) => {
+        ;(res as Response).locals['telemetryRoute'] = '/*'
+      },
     })
-    .catch(next)
-})
+  )
+
+  /**
+   * Handle all other requests by rendering the Angular application.
+   */
+  app.use((req, res, next) => {
+    try {
+      decodeURIComponent(req.path)
+    } catch {
+      res.sendStatus(400)
+      return
+    }
+
+    angularApp
+      .handle(req)
+      .then((response) => {
+        if (!response) return next()
+        if (response.status < 300 && req.path === '/') {
+          res.locals['telemetryRoute'] = '/'
+        }
+        return writeResponseToNodeResponse(response, res)
+      })
+      .catch(next)
+  })
+
+  return app
+}
+
+const app = createApp()
 
 /**
  * Start the server if this module is the main entry point, or it is ran via PM2.
  * The server listens on the port defined by the `PORT` environment variable, or defaults to 3000.
  */
 if (isMainModule(import.meta.url) || process.env['pm_id']) {
+  if (
+    process.env['NODE_ENV'] === 'production' &&
+    !process.env['NG_ALLOWED_HOSTS']?.trim()
+  ) {
+    console.warn(
+      'NG_ALLOWED_HOSTS is empty; configure production and internal hostnames for server rendering.'
+    )
+  }
   const port = Number(process.env['PORT'] ?? 3000)
   app.listen(port, '0.0.0.0', (error) => {
     if (error) {

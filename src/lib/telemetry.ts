@@ -7,8 +7,6 @@ import {
   SpanStatusCode,
   trace,
 } from '@opentelemetry/api'
-import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http'
-import { NodeSDK } from '@opentelemetry/sdk-node'
 import type { Express, Request, Response } from 'express'
 import {
   collectDefaultMetrics,
@@ -46,15 +44,6 @@ export function setupTelemetry(app: Express): void {
     registers: [registry],
   })
 
-  if (process.env['OTEL_ENABLED'] === 'true') {
-    const sdk = new NodeSDK({
-      serviceName:
-        process.env['OTEL_SERVICE_NAME'] || 'angular-template-fullstack',
-      traceExporter: new OTLPTraceExporter(),
-    })
-    sdk.start()
-  }
-
   app.use((req, res, next) => {
     const suppliedId = req.header('x-request-id')
     const requestId =
@@ -68,10 +57,14 @@ export function setupTelemetry(app: Express): void {
     const span = trace
       .getTracer('angular-template-fullstack')
       .startSpan('HTTP request', { kind: SpanKind.SERVER }, parent)
-    res.on('finish', () => {
+    let recorded = false
+    const record = () => {
+      if (recorded) return
+      recorded = true
       const route = routePattern(req, res)
       const seconds = Number(process.hrtime.bigint() - start) / 1e9
-      const status = String(res.statusCode)
+      const statusCode = res.writableFinished ? res.statusCode : 499
+      const status = String(statusCode)
       if (!/^\/api\/metrics\/?$/i.test(req.path)) {
         requests.inc({ method, route, status })
         duration.observe({ method, route, status }, seconds)
@@ -80,9 +73,9 @@ export function setupTelemetry(app: Express): void {
       span.setAttributes({
         'http.request.method': method,
         'http.route': route,
-        'http.response.status_code': res.statusCode,
+        'http.response.status_code': statusCode,
       })
-      if (res.statusCode >= 500) span.setStatus({ code: SpanStatusCode.ERROR })
+      if (statusCode >= 500) span.setStatus({ code: SpanStatusCode.ERROR })
       span.end()
       if (process.env['NODE_ENV'] === 'production') {
         console.log(
@@ -92,13 +85,15 @@ export function setupTelemetry(app: Express): void {
             msg: 'request',
             method,
             route,
-            status: res.statusCode,
+            status: statusCode,
             duration_ms: seconds * 1000,
             request_id: requestId,
           })
         )
       }
-    })
+    }
+    res.once('finish', record)
+    res.once('close', record)
     context.with(trace.setSpan(parent, span), next)
   })
 
@@ -117,8 +112,38 @@ export function setupTelemetry(app: Express): void {
 }
 
 function routePattern(req: Request, res: Response): string {
+  if (res.statusCode >= 300 && res.statusCode < 400) return 'redirect'
   const path: unknown = req.route?.path
   if (typeof path === 'string') return path
   const handledRoute: unknown = res.locals['telemetryRoute']
   return typeof handledRoute === 'string' ? handledRoute : 'unmatched'
+}
+
+const tracingKey = Symbol.for('angular-template-fullstack.tracing')
+type TracingState = { start: Promise<void> }
+
+export async function startTracing(): Promise<void> {
+  if (process.env['OTEL_ENABLED'] !== 'true') return
+  const globalState = globalThis as typeof globalThis & {
+    [tracingKey]?: TracingState
+  }
+  if (!globalState[tracingKey]) {
+    const start = (async () => {
+      const [{ NodeSDK }, { OTLPTraceExporter }] = await Promise.all([
+        import('@opentelemetry/sdk-node'),
+        import('@opentelemetry/exporter-trace-otlp-http'),
+      ])
+      const sdk = new NodeSDK({
+        serviceName:
+          process.env['OTEL_SERVICE_NAME'] || 'angular-template-fullstack',
+        traceExporter: new OTLPTraceExporter(),
+      })
+      sdk.start()
+      process.once('SIGTERM', () => {
+        void sdk.shutdown().finally(() => process.kill(process.pid, 'SIGTERM'))
+      })
+    })()
+    globalState[tracingKey] = { start }
+  }
+  await globalState[tracingKey].start
 }
