@@ -6,7 +6,6 @@ import {
 import {
   provideClientHydration,
   withEventReplay,
-  withNoIncrementalHydration,
 } from '@angular/platform-browser'
 import { provideRouter } from '@angular/router'
 import {
@@ -21,7 +20,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes),
-    provideClientHydration(withEventReplay(), withNoIncrementalHydration()),
+    provideClientHydration(withEventReplay()),
     provideHttpClient(withFetch()),
     provideTanStackQuery(
       new QueryClient({
