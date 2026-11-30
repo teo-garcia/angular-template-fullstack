@@ -114,9 +114,10 @@ incorrect host makes pages return HTTP 400, while `/api/health` still returns
 200; check page requests as well as health checks when deploying.
 
 Proxy headers are untrusted by default. Set `NG_TRUST_PROXY_HEADERS` only when
-the app is behind a trusted proxy that overwrites them. The supported names are
-`x-forwarded-host`, `x-forwarded-proto`, `x-forwarded-port`, and
-`x-forwarded-prefix`; unsupported names are ignored with a startup warning.
+the app is behind a trusted proxy that overwrites them. Provide a
+comma-separated list of `forwarded` or `x-forwarded-*` header names. Invalid
+names stop the server at startup. See
+[Angular's trusted proxy headers guidance](https://angular.dev/best-practices/security#configuring-trusted-proxy-headers).
 
 ---
 
