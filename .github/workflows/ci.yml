@@ -26,6 +26,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Install Playwright browsers
+        run: pnpm exec playwright install --with-deps chromium
+
       - name: Lint
         run: pnpm lint:es:check
 
@@ -35,8 +38,41 @@ jobs:
       - name: Format check
         run: pnpm format:check
 
-      - name: Test
-        run: CI=true pnpm test
+      - name: Coverage
+        run: pnpm coverage
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 7
 
       - name: Build
         run: pnpm build
+
+      - name: Start production server
+        run: |
+          PORT=43117 node dist/angular-template-fullstack/server/server.mjs > "$RUNNER_TEMP/web-conformance.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/web-conformance.pid"
+
+      - name: Shared web conformance
+        uses: teo-garcia/templates/conformance/web@a61b1980d9cbeef0e8bf3d255d7221ca25166810
+        with:
+          base_url: http://127.0.0.1:43117
+
+      - name: Upload conformance log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-conformance-log
+          path: ${{ runner.temp }}/web-conformance.log
+          retention-days: 7
+
+      - name: Stop production server
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/web-conformance.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/web-conformance.pid")" 2>/dev/null || true
+          fi
