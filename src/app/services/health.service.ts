@@ -14,6 +14,7 @@ export class HealthService {
       firstValueFrom(
         this.http.get<HealthResponse>('/api/health', {
           responseType: 'json',
+          transferCache: false,
         })
       ).then((response) => parseHealthResponse(response)),
     queryKey: ['health'],

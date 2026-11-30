@@ -8,6 +8,11 @@ services:
     environment:
       NODE_ENV: development
       PORT: 3000
+      METRICS_ENABLED: "${METRICS_ENABLED:-true}"
+      OTEL_ENABLED: "${OTEL_ENABLED:-false}"
+      OTEL_SERVICE_NAME: "${OTEL_SERVICE_NAME:-angular-template-fullstack}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: "${OTEL_EXPORTER_OTLP_ENDPOINT:-http://localhost:4318}"
+      NG_ALLOWED_HOSTS: "${NG_ALLOWED_HOSTS:-}"
     ports:
       - "${APP_PORT:-3000}:3000"
     volumes:
