@@ -16,7 +16,12 @@ const browserDistFolder = join(import.meta.dirname, '../browser')
 
 await startTracing()
 
-export function createApp(angularApp = new AngularNodeAppEngine()) {
+export function createApp(
+  angularApp = new AngularNodeAppEngine({
+    // TODO: This is a security-sensitive option. Remove if not needed. For more information, see https://angular.dev/best-practices/security#configuring-trusted-proxy-headers
+    trustProxyHeaders: ['x-forwarded-host', 'x-forwarded-proto'],
+  })
+) {
   const app = express()
 
   app.use((_req, res, next) => {

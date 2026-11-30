@@ -1,4 +1,9 @@
-import { Component, computed, inject } from '@angular/core'
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+} from '@angular/core'
 import { LucideLaptop, LucideMoon, LucideSun } from '@lucide/angular'
 
 import {
@@ -9,6 +14,7 @@ import {
 @Component({
   selector: 'app-theme-switch',
   templateUrl: './theme-switch.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [LucideLaptop, LucideMoon, LucideSun],
 })
 export class ThemeSwitch {

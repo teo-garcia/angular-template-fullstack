@@ -5,9 +5,3 @@ allowBuilds:
   msgpackr-extract: true
   msw: true
   protobufjs: false
-
-overrides:
-  "brace-expansion@>=5.0.0 <5.0.12": "5.1.0"
-  "browserslist@<4.28.7": "4.29.6"
-  "immutable@>=5.0.0 <5.1.8": "5.1.10"
-  "source-map-js@>=1.0.0 <1.2.2": "1.2.4"

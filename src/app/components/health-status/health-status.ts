@@ -1,4 +1,9 @@
-import { Component, computed, inject } from '@angular/core'
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+} from '@angular/core'
 import { LucideLoaderCircle } from '@lucide/angular'
 
 import type { HealthStatus as HealthStatusType } from '../../../lib/health'
@@ -13,6 +18,7 @@ const HEALTH_STATUS_DOT: Record<HealthStatusType, string> = {
 @Component({
   selector: 'app-health-status',
   templateUrl: './health-status.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [LucideLoaderCircle],
 })
 export class HealthStatus {
