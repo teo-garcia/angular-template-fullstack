@@ -1,11 +1,10 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core'
+import { Component, input } from '@angular/core'
 import { RouterLink } from '@angular/router'
 
 export type RouteStateVariant = 'error' | 'loading' | 'not-found'
 
 @Component({
   selector: 'app-route-state',
-  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './route-state.html',
 })
 export class RouteState {
@@ -42,7 +41,6 @@ export class RouteState {
       variant="loading"
     />
   `,
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [RouteState],
 })
 export class RouteLoadingState {}
@@ -64,7 +62,6 @@ export class RouteLoadingState {}
       </a>
     </app-route-state>
   `,
-  changeDetection: ChangeDetectionStrategy.Eager,
   imports: [RouteState, RouterLink],
 })
 export class RouteNotFoundState {}

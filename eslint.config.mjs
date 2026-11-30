@@ -10,12 +10,6 @@ export default defineConfig([
   },
   ...angular.configs.tsRecommended,
   {
-    rules: {
-      // Preserve the pre-v22 default change detection behavior.
-      '@angular-eslint/prefer-on-push-component-change-detection': 'off',
-    },
-  },
-  {
     files: ['**/*.html'],
     extends: [
       ...angular.configs.templateRecommended,
