@@ -45,5 +45,3 @@ playwright/.cache/
 # System files
 .DS_Store
 Thumbs.db
-
-.pnpm-store/
