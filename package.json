@@ -60,7 +60,7 @@
     "vitest": "^4.1.12"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=24.15"
   },
   "license": "MIT",
   "name": "angular-template-fullstack",
