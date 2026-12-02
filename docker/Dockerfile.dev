@@ -3,7 +3,7 @@
 # ================================
 FROM node:24-alpine AS development
 
-RUN corepack enable && corepack prepare pnpm@10 --activate
+RUN corepack enable
 
 WORKDIR /app
 
