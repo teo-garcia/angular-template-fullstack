@@ -141,6 +141,16 @@ remains available if the collector is offline.
 
 ---
 
+## Security Headers
+
+`src/lib/security-headers.ts` is the header baseline: Content Security Policy,
+Cross-Origin-Opener-Policy, Permissions-Policy, Referrer-Policy,
+X-Content-Type-Options, and X-Frame-Options. `src/server.ts` sends them on every
+response, including static assets and errors. HSTS is deployment-owned.
+
+`pnpm test:e2e` also runs an axe-core accessibility check (serious and critical
+violations fail) on the home and not-found pages in light and dark mode.
+
 ## Health Endpoint
 
 `GET /api/health` returns a typed health payload from the SSR server. The home
