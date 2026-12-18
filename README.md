@@ -46,8 +46,7 @@ cp .env.example .env
 pnpm dev
 ```
 
-The dev server starts on `http://localhost:4200`. The production server listens
-on port `3000`.
+The app starts on `http://localhost:3000`.
 
 ---
 
