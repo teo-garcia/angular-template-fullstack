@@ -88,5 +88,5 @@
     "test:e2e": "playwright test",
     "watch": "ng build --watch --configuration development"
   },
-  "version": "0.1.0"
+  "version": "0.2.0"
 }
