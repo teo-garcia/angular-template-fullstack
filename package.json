@@ -69,6 +69,7 @@
   "packageManager": "pnpm@11.25.0",
   "private": true,
   "scripts": {
+    "api:types": "pnpm dlx openapi-typescript@7.13.0 \"${API_SPEC:-${API_BASE_URL:-http://localhost:3001}/openapi.json}\" -o src/lib/api/schema.d.ts --default-non-nullable=false",
     "build": "ng build",
     "check": "pnpm lint:es:check && pnpm lint:ts && pnpm format:check && CI=true pnpm test",
     "dev": "ng serve",

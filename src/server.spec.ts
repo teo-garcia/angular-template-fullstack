@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { once } from 'node:events'
-import type { Server } from 'node:http'
+import { createServer, type Server } from 'node:http'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -28,6 +28,7 @@ describe('Express server telemetry', () => {
     server.close()
     await once(server, 'close')
     handle.mockReset()
+    vi.unstubAllEnvs()
   })
 
   it('labels home, redirects, malformed paths, and unknown pages', async () => {
@@ -61,5 +62,64 @@ describe('Express server telemetry', () => {
     expect(metrics).toContain('route="redirect",status="302"')
     expect(metrics).toContain('route="unmatched",status="400"')
     expect(metrics).toContain('route="unmatched",status="404"')
+  })
+
+  it('forwards /api/v1 to API_BASE_URL under one route, keeping health and security headers', async () => {
+    const backend = createServer((req, res) => {
+      res.setHeader('content-type', 'application/json')
+      res.setHeader('content-security-policy', 'default-src *')
+      res.setHeader('set-cookie', 'a=b')
+      res.statusCode = req.method === 'POST' ? 201 : 200
+      res.end(JSON.stringify({ success: true, data: { url: req.url } }))
+    })
+    backend.listen(0, '127.0.0.1')
+    await once(backend, 'listening')
+    const backendAddress = backend.address()
+    if (!backendAddress || typeof backendAddress === 'string')
+      throw new Error('No TCP address')
+    const app = createApp()
+    server = app.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const address = server.address()
+    if (!address || typeof address === 'string')
+      throw new Error('No TCP address')
+    const url = `http://127.0.0.1:${address.port}`
+
+    try {
+      vi.stubEnv('API_BASE_URL', '')
+      const unset = await fetch(`${url}/api/v1/tasks`)
+      expect(unset.status).toBe(503)
+      expect(await unset.json()).toMatchObject({ statusCode: 503 })
+
+      vi.stubEnv('API_BASE_URL', `http://127.0.0.1:${backendAddress.port}`)
+      const list = await fetch(`${url}/api/v1/tasks?page=2`)
+      expect(list.status).toBe(200)
+      expect(await list.json()).toEqual({
+        success: true,
+        data: { url: '/api/v1/tasks?page=2' },
+      })
+      expect(list.headers.get('set-cookie')).toBeNull()
+      expect(list.headers.get('content-security-policy')).toContain(
+        "default-src 'self'"
+      )
+      const created = await fetch(`${url}/api/v1/tasks`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{"title":"a"}',
+      })
+      expect(created.status).toBe(201)
+      expect((await fetch(`${url}/api/v1/..%2Fx`)).status).toBe(400)
+      expect(
+        (await fetch(`${url}/api/v1/tasks`, { method: 'OPTIONS' })).status
+      ).toBe(405)
+
+      expect((await fetch(`${url}/api/health`)).status).toBe(200)
+      const metrics = await (await fetch(`${url}/api/metrics`)).text()
+      expect(metrics).toContain('route="/api/v1/{*path}"')
+      expect(metrics).not.toContain('route="/api/v1/tasks"')
+    } finally {
+      backend.close()
+      await once(backend, 'close')
+    }
   })
 })

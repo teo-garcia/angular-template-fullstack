@@ -1,6 +1,7 @@
 import { provideHttpClient, withFetch } from '@angular/common/http'
 import {
   ApplicationConfig,
+  InjectionToken,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core'
 import {
@@ -16,6 +17,20 @@ import { withDevtools } from '@tanstack/angular-query-experimental/devtools'
 
 import { routes } from './app.routes'
 
+// Created by the injector, not at module level: the server builds one injector
+// per request, so visitors never share cached data.
+const QUERY_CLIENT = new InjectionToken<QueryClient>('QUERY_CLIENT', {
+  factory: () =>
+    new QueryClient({
+      defaultOptions: {
+        queries: {
+          retry: 1,
+          staleTime: 30_000,
+        },
+      },
+    }),
+})
+
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
@@ -23,14 +38,7 @@ export const appConfig: ApplicationConfig = {
     provideClientHydration(withEventReplay()),
     provideHttpClient(withFetch()),
     provideTanStackQuery(
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            retry: 1,
-            staleTime: 30_000,
-          },
-        },
-      }),
+      QUERY_CLIENT,
       withDevtools(() => ({
         buttonPosition: 'bottom-left',
       }))

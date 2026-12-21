@@ -6,7 +6,7 @@ import { defineConfig } from 'eslint/config'
 export default defineConfig([
   ...base,
   {
-    ignores: ['.angular/**'],
+    ignores: ['.angular/**', 'src/lib/api/schema.d.ts'],
   },
   ...angular.configs.tsRecommended,
   {

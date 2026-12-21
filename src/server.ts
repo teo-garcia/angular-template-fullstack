@@ -8,6 +8,7 @@ import {
 } from '@angular/ssr/node'
 import express, { type Response } from 'express'
 
+import { apiProxyHandler } from './lib/api/proxy'
 import { createHealthyHealthResponse } from './lib/health'
 import { securityHeaders } from './lib/security-headers'
 import { setupTelemetry, startTracing } from './lib/telemetry'
@@ -34,16 +35,22 @@ export function createApp(angularApp = new AngularNodeAppEngine()) {
   })
 
   /**
-   * Example Express Rest API endpoints can be defined here.
-   * Uncomment and define endpoints as necessary.
-   *
-   * Example:
-   * ```ts
-   * app.get('/api/{*splat}', (req, res) => {
-   *   // Handle API request
-   * });
-   * ```
+   * Same-origin /api/v1/* is forwarded at runtime to API_BASE_URL. Listed after
+   * /api/health and /api/metrics, so it never shadows them.
    */
+  for (const method of ['get', 'post', 'put', 'patch', 'delete'] as const) {
+    app[method]('/api/v1/{*path}', apiProxyHandler)
+  }
+  app.all('/api/v1/{*path}', (_req, res) => {
+    res.setHeader('Allow', 'GET, POST, PUT, PATCH, DELETE')
+    res.status(405).json({
+      success: false,
+      statusCode: 405,
+      message: 'Method not allowed',
+      error: 'Method Not Allowed',
+      meta: { requestId: String(res.getHeader('x-request-id') ?? '') },
+    })
+  })
 
   /**
    * Serve static files from /browser
