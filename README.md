@@ -68,6 +68,7 @@ Run `make help` to list the available shortcuts for the pnpm scripts.
 | `pnpm lint:es`    | Lint and fix with ESLint               |
 | `pnpm lint:ts`    | TypeScript type checking               |
 | `pnpm format`     | Format with Prettier                   |
+| `pnpm api:types`  | Generate client types from the backend |
 | `pnpm docker:dev` | Start Docker Compose dev stack         |
 
 ---
@@ -96,6 +97,7 @@ Copy `.env.example` and adjust values as needed.
 | `PORT`                        | Production server port                                             |
 | `NODE_ENV`                    | Runtime environment                                                |
 | `NG_APP_PUBLIC_URL`           | Canonical URL for SEO metadata                                     |
+| `API_BASE_URL`                | Backend that `/api/v1/*` is forwarded to (server-only, optional)   |
 | `NG_ALLOWED_HOSTS`            | Comma-separated additional hostnames allowed for server rendering  |
 | `NG_TRUST_PROXY_HEADERS`      | Comma-separated proxy headers to trust (empty by default)          |
 | `METRICS_ENABLED`             | Set to `false` to disable `/api/metrics` (enabled by default)      |
@@ -117,6 +119,61 @@ the app is behind a trusted proxy that overwrites them. Provide a
 comma-separated list of `forwarded` or `x-forwarded-*` header names. Invalid
 names stop the server at startup. See
 [Angular's trusted proxy headers guidance](https://angular.dev/best-practices/security#configuring-trusted-proxy-headers).
+
+---
+
+## Connecting a Backend
+
+Any backend template that serves `/api/v1/tasks` works (Nest, Adonis, FastAPI,
+Django, Spring, Gin, ...). Set the server-only `API_BASE_URL` and the browser
+keeps calling same-origin `/api/v1/*`:
+
+```bash
+# in the backend: run it on another port (several default to 3000)
+PORT=3001 pnpm start        # or the backend's equivalent
+
+# in this app, in production mode (the Express server runs the proxy)
+pnpm build
+API_BASE_URL=http://localhost:3001 PORT=3000 pnpm start
+```
+
+`pnpm dev` runs the same Express server, so the proxy works there too.
+
+`src/lib/api/proxy.ts` forwards the method, query, body, `content-type`,
+`accept`, `x-request-id` and `x-forwarded-for` to `API_BASE_URL` when the
+request arrives (not at build time). It never forwards cookies or authorization,
+only calls `API_BASE_URL`, accepts bodies up to 1 MiB, and does not follow
+redirects. Failures use the standard error envelope: `503` when `API_BASE_URL`
+is unset, `502` when the backend is unreachable or redirects, `504` after 10
+seconds. `/api/health` and `/api/metrics` are not affected, and metrics count
+the proxy as one route.
+
+`src/lib/api/client.ts` has `listTasks` and `createTask`, and `TasksService`
+(`src/app/services/tasks.service.ts`) wraps them as TanStack Query
+`tasksQuery()` and `createTaskMutation()`. Failures throw `ApiError` with the
+status, message, request id and `errors`, a map of field name to messages
+(`{ title: ['must not be empty'] }`) for a 422. The client works in the browser
+and during server rendering. In the browser it uses a relative URL. On the
+server a relative URL does not resolve, and the request's `Host` header must not
+decide where the server calls, so `TasksService` calls `API_BASE_URL` directly
+(keeping any base path) and fails with the same `503` `ApiError` when it is
+unset.
+
+The types come from the backend. `src/lib/api/schema.d.ts` is generated and
+committed; never edit it. After the backend API changes, regenerate it:
+
+```bash
+API_BASE_URL=http://localhost:3001 pnpm api:types   # reads $API_BASE_URL/openapi.json
+API_SPEC=./openapi.json pnpm api:types              # or a file or URL
+```
+
+`src/lib/api/types.ts` reads each type from the schema by path, so a changed
+backend shows up as a type error here rather than at runtime. There is no
+authentication.
+
+`x-forwarded-for` is passed through as received. Behind a reverse proxy that
+appends the client address, set `TRUST_PROXY_HOPS=1` in the backend so rate
+limits follow each client; otherwise the backend sees every user as this server.
 
 ---
 
