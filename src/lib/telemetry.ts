@@ -15,6 +15,8 @@ import {
   Registry,
 } from 'prom-client'
 
+import { logFailure, logRequest } from './logger'
+
 const methods = new Set([
   'GET',
   'POST',
@@ -77,20 +79,13 @@ export function setupTelemetry(app: Express): void {
       })
       if (statusCode >= 500) span.setStatus({ code: SpanStatusCode.ERROR })
       span.end()
-      if (process.env['NODE_ENV'] === 'production') {
-        console.log(
-          JSON.stringify({
-            timestamp: new Date().toISOString(),
-            level: 'info',
-            msg: 'request',
-            method,
-            route,
-            status: statusCode,
-            duration_ms: seconds * 1000,
-            request_id: requestId,
-          })
-        )
-      }
+      logRequest({
+        method,
+        route,
+        status: statusCode,
+        durationMs: Math.round(seconds * 10000) / 10,
+        id: requestId,
+      })
     }
     res.once('finish', record)
     res.once('close', record)
@@ -112,6 +107,8 @@ export function setupTelemetry(app: Express): void {
 }
 
 function routePattern(req: Request, res: Response): string {
+  if (res.statusCode === 304 && res.locals['telemetryRoute'] === '/*')
+    return '/*'
   if (res.statusCode >= 300 && res.statusCode < 400) return 'redirect'
   const path: unknown = req.route?.path
   if (typeof path === 'string') return path
@@ -140,7 +137,10 @@ export async function startTracing(): Promise<void> {
       })
       sdk.start()
       process.once('SIGTERM', () => {
-        void sdk.shutdown().finally(() => process.kill(process.pid, 'SIGTERM'))
+        void sdk
+          .shutdown()
+          .catch(() => logFailure('telemetry_shutdown_failed'))
+          .finally(() => process.kill(process.pid, 'SIGTERM'))
       })
     })()
     globalState[tracingKey] = { start }

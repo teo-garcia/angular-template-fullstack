@@ -20,6 +20,7 @@ vi.mock('@angular/ssr/node', () => ({
   },
 }))
 
+import { logger } from './lib/logger'
 import { createApp } from './server'
 
 describe('Express server telemetry', () => {
@@ -28,7 +29,38 @@ describe('Express server telemetry', () => {
     server.close()
     await once(server, 'close')
     handle.mockReset()
+    vi.restoreAllMocks()
     vi.unstubAllEnvs()
+  })
+
+  it('records a single safe event for a rendering failure', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    const output = vi.spyOn(logger, 'error').mockImplementation(() => {})
+    handle.mockRejectedValue(new Error('private-marker'))
+    server = createApp().listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const address = server.address()
+    if (!address || typeof address === 'string')
+      throw new Error('No TCP address')
+    const response = await fetch(
+      `http://127.0.0.1:${address.port}/private-marker?secret=private-marker`,
+      { headers: { 'x-request-id': 'bad id', authorization: 'private-marker' } }
+    )
+    expect(response.status).toBe(500)
+    expect(await response.text()).not.toContain('private-marker')
+    const id = response.headers.get('x-request-id')
+    expect(id).toMatch(/^[a-f0-9-]{36}$/)
+    expect(output).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(String(output.mock.calls[0]?.[0]))).toEqual({
+      level: 'error',
+      msg: 'request',
+      timestamp: expect.any(String),
+      method: 'GET',
+      route: 'unmatched',
+      status: 500,
+      duration_ms: expect.any(Number),
+      request_id: id,
+    })
   })
 
   it('labels home, redirects, malformed paths, and unknown pages', async () => {

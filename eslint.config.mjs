@@ -17,4 +17,5 @@ export default defineConfig([
     ],
   },
   ...playwright,
+  { rules: { 'no-console': 'error' } },
 ])

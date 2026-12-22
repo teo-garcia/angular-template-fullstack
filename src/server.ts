@@ -6,16 +6,15 @@ import {
   isMainModule,
   writeResponseToNodeResponse,
 } from '@angular/ssr/node'
-import express, { type Response } from 'express'
+import express, { type ErrorRequestHandler, type Response } from 'express'
 
 import { apiProxyHandler } from './lib/api/proxy'
 import { createHealthyHealthResponse } from './lib/health'
+import { logFailure, logStarted } from './lib/logger'
 import { securityHeaders } from './lib/security-headers'
 import { setupTelemetry, startTracing } from './lib/telemetry'
 
 const browserDistFolder = join(import.meta.dirname, '../browser')
-
-await startTracing()
 
 export function createApp(angularApp = new AngularNodeAppEngine()) {
   const app = express()
@@ -89,33 +88,66 @@ export function createApp(angularApp = new AngularNodeAppEngine()) {
       .catch(next)
   })
 
+  // Express's default error handler prints the exception after responding.
+  // Let telemetry report the status once, without the error or request data.
+  const handleError: ErrorRequestHandler = (
+    error: unknown,
+    _req,
+    res,
+    next
+  ) => {
+    // Express identifies error middleware by its four arguments.
+    void next
+    if (res.headersSent) {
+      res.destroy()
+      return
+    }
+    let status: unknown
+    if (error && typeof error === 'object') {
+      if ('status' in error) status = error.status
+      else if ('statusCode' in error) status = error.statusCode
+    }
+    res.sendStatus(
+      typeof status === 'number' &&
+        Number.isInteger(status) &&
+        status >= 400 &&
+        status < 600
+        ? status
+        : 500
+    )
+  }
+  app.use(handleError)
+
   return app
 }
 
-const app = createApp()
+const standalone =
+  isMainModule(import.meta.url) || Boolean(process.env['pm_id'])
 
-/**
- * Start the server if this module is the main entry point, or it is ran via PM2.
- * The server listens on the port defined by the `PORT` environment variable, or defaults to 3000.
- */
-if (isMainModule(import.meta.url) || process.env['pm_id']) {
-  if (
-    process.env['NODE_ENV'] === 'production' &&
-    !process.env['NG_ALLOWED_HOSTS']?.trim()
-  ) {
-    console.warn(
-      'NG_ALLOWED_HOSTS is empty; configure production and internal hostnames for server rendering.'
-    )
-  }
-  const port = Number(process.env['PORT'] ?? 3000)
-  app.listen(port, '0.0.0.0', (error) => {
-    if (error) {
-      throw error
-    }
-
-    console.log(`Node Express server listening on http://localhost:${port}`)
-  })
+function startupFailed(): never {
+  if (!standalone) throw new Error('startup_failed')
+  logFailure('startup_failed')
+  process.exit(1)
 }
+
+async function startServer() {
+  if (standalone) {
+    const { env } = process
+    env['NODE_ENV'] ??= 'production'
+  }
+  await startTracing()
+  const app = createApp()
+  if (standalone) {
+    const port = Number(process.env['PORT'] ?? 3000)
+    app.listen(port, '0.0.0.0', (error) => {
+      if (error) startupFailed()
+      logStarted(port)
+    })
+  }
+  return app
+}
+
+const app = await startServer().catch(startupFailed)
 
 /**
  * Request handler used by the Angular CLI (for dev-server and during build) or Firebase Cloud Functions.
