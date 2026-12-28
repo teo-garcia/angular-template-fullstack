@@ -3,11 +3,12 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.dev
-    container_name: angular_app
     restart: unless-stopped
     environment:
       NODE_ENV: development
       PORT: 3000
+      API_BASE_URL: "${API_BASE_URL:-}"
+      NG_APP_PUBLIC_URL: "${NG_APP_PUBLIC_URL:-http://localhost:${APP_PORT:-3000}}"
       METRICS_ENABLED: "${METRICS_ENABLED:-true}"
       OTEL_ENABLED: "${OTEL_ENABLED:-false}"
       OTEL_SERVICE_NAME: "${OTEL_SERVICE_NAME:-angular-template-fullstack}"
@@ -22,9 +23,3 @@ services:
       - ./angular.json:/app/angular.json
       - ./tsconfig.json:/app/tsconfig.json
       - ./tsconfig.app.json:/app/tsconfig.app.json
-    networks:
-      - angular-network
-
-networks:
-  angular-network:
-    driver: bridge
