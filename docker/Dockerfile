@@ -31,7 +31,8 @@ RUN CI=true pnpm prune --prod --ignore-scripts
 # ================================
 FROM node:24-alpine AS production
 
-RUN apk add --no-cache dumb-init
+RUN apk upgrade --no-cache && apk add --no-cache dumb-init && \
+    rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 RUN addgroup -g 1001 -S nodejs && \
     adduser -S angular -u 1001
