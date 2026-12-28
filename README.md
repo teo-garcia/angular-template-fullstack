@@ -23,7 +23,7 @@ Part of the [@teo-garcia/stack](https://github.com/teo-garcia/stack) ecosystem
 | **Framework**    | Angular 22 with standalone components and signals         |
 | **Rendering**    | `@angular/ssr` with Express and zoneless change detection |
 | **UI**           | Tailwind CSS 4, Lucide Angular                            |
-| **Data**         | TanStack Query Angular adapter                            |
+| **Data**         | Stable TanStack Query Angular adapter                     |
 | **Type Safety**  | TypeScript with strict shared presets                     |
 | **Testing**      | Vitest, Playwright smoke e2e                              |
 | **Code Quality** | ESLint, Prettier, Husky, lint-staged                      |
@@ -40,7 +40,7 @@ Part of the [@teo-garcia/stack](https://github.com/teo-garcia/stack) ecosystem
 ## Quick Start
 
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
 cp .env.example .env
 pnpm dev
 ```
@@ -93,9 +93,10 @@ Copy `.env.example` and adjust values as needed.
 
 | Variable                      | Purpose                                                            |
 | ----------------------------- | ------------------------------------------------------------------ |
+| `APP_PORT`                    | Development Compose host port (default 3000)                       |
 | `PORT`                        | Production server port                                             |
 | `NODE_ENV`                    | Runtime environment                                                |
-| `NG_APP_PUBLIC_URL`           | Canonical URL for SEO metadata                                     |
+| `NG_APP_PUBLIC_URL`           | Optional base URL for `getCanonicalUrl()` during server rendering  |
 | `API_BASE_URL`                | Backend that `/api/v1/*` is forwarded to (server-only, optional)   |
 | `NG_ALLOWED_HOSTS`            | Comma-separated additional hostnames allowed for server rendering  |
 | `NG_TRUST_PROXY_HEADERS`      | Comma-separated proxy headers to trust (empty by default)          |
@@ -103,6 +104,9 @@ Copy `.env.example` and adjust values as needed.
 | `OTEL_ENABLED`                | Set to `true` to enable OpenTelemetry traces (disabled by default) |
 | `OTEL_SERVICE_NAME`           | Trace service name (defaults to `angular-template-fullstack`)      |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | OTLP collector base URL for HTTP trace export                      |
+
+The sample home sets the page title and omits a canonical link. To render one,
+use `getCanonicalUrl()` from `src/lib/seo.ts`.
 
 Angular permits `localhost`, `127.0.0.1`, and `[::1]` by default. Set
 `NG_ALLOWED_HOSTS` to the deployment hostnames (without ports), for example
@@ -156,7 +160,8 @@ and during server rendering. In the browser it uses a relative URL. On the
 server a relative URL does not resolve, and the request's `Host` header must not
 decide where the server calls, so `TasksService` calls `API_BASE_URL` directly
 (keeping any base path) and fails with the same `503` `ApiError` when it is
-unset.
+unset. Each server render gets its own query cache. Successful task queries
+transfer their cached data to the browser during hydration.
 
 The types come from the backend. `src/lib/api/schema.d.ts` is generated and
 committed; never edit it. After the backend API changes, regenerate it:
@@ -182,7 +187,34 @@ limits follow each client; otherwise the backend sees every user as this server.
 pnpm docker:dev
 ```
 
-Uses `docker-compose.yml` with optional database and Redis profiles.
+Compose starts just the Angular app. If Docker runs out of memory during
+startup, try allocating 6 GiB to the VM. The home page and `/api/health` work
+without a backend. Use `APP_PORT=3100 pnpm docker:dev` to open the app at
+`http://localhost:3100`. The container listens on 3000. With a numeric
+`APP_PORT`, `NG_APP_PUBLIC_URL` defaults to `http://localhost:<port>`. To bind
+to loopback, set the matching public URL explicitly.
+
+```bash
+APP_PORT=127.0.0.1:3100 NG_APP_PUBLIC_URL=http://127.0.0.1:3100 pnpm docker:dev
+```
+
+When upgrading, remove the old `NG_APP_PUBLIC_URL` default from `.env` if you
+want the automatic public URL with a numeric `APP_PORT`.
+
+For API forwarding, set `API_BASE_URL` to an address reachable from the
+container. On Docker Desktop, a backend running on the host can use
+`http://host.docker.internal:3001`. Inside the container, `localhost` points to
+the Angular app.
+
+## Renaming the project
+
+Update the package name in `package.json` and the display text in
+`src/lib/seo.ts` and `src/index.html`. Set `OTEL_SERVICE_NAME` in the Compose
+environment and the production process. `pnpm start` does not load `.env`
+automatically. If you rename the Angular project, change its key and both
+`buildTarget` values in `angular.json`. Keep `dist/<project>/server/server.mjs`
+in sync in `package.json`, `docker/Dockerfile` and `.github/workflows/ci.yml`.
+Run `pnpm build` and `pnpm start` to verify the new output path.
 
 ---
 

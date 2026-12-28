@@ -6,7 +6,12 @@ import { defineConfig } from 'eslint/config'
 export default defineConfig([
   ...base,
   {
-    ignores: ['.angular/**', 'src/lib/api/schema.d.ts'],
+    ignores: [
+      '.vercel*',
+      'vercel.ts',
+      '.angular/**',
+      'src/lib/api/schema.d.ts',
+    ],
   },
   ...angular.configs.tsRecommended,
   {

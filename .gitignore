@@ -16,6 +16,9 @@ yarn-error.log
 .env
 .env.*
 !.env.example
+.vercel*
+vercel.json
+vercel.ts
 
 # IDEs and editors
 .idea/
