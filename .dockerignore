@@ -9,6 +9,9 @@ coverage
 .env
 .env.*
 !.env.example
+.vercel*
+vercel.json
+vercel.ts
 test-results
 playwright-report
 README.md
