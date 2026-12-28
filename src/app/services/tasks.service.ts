@@ -1,10 +1,10 @@
 import { isPlatformServer } from '@angular/common'
-import { inject, Injectable, PendingTasks, PLATFORM_ID } from '@angular/core'
+import { inject, Injectable, PLATFORM_ID } from '@angular/core'
 import {
   injectMutation,
   injectQuery,
   QueryClient,
-} from '@tanstack/angular-query-experimental'
+} from '@tanstack/angular-query'
 
 import { ApiError, createTask, listTasks } from '../../lib/api/client'
 import type { CreateTaskInput, ListTasksParams } from '../../lib/api/types'
@@ -21,7 +21,6 @@ export const tasksKey = ['tasks'] as const
 @Injectable({ providedIn: 'root' })
 export class TasksService {
   private readonly queryClient = inject(QueryClient)
-  private readonly pendingTasks = inject(PendingTasks)
   private readonly isServer = isPlatformServer(inject(PLATFORM_ID))
 
   /** '' in the browser; API_BASE_URL (with any base path) on the server. */
@@ -56,18 +55,6 @@ export class TasksService {
 
   /** Call inside an injection context, like injectQuery itself. */
   tasksQuery(params: () => ListTasksParams = () => ({})) {
-    if (this.isServer) {
-      // Query effects start after the first render, too late for server
-      // rendering. Fetch now and hold rendering until it is done, so the HTML
-      // contains the tasks instead of an empty list.
-      const done = this.pendingTasks.add()
-      void this.queryClient
-        .prefetchQuery({
-          queryKey: [...tasksKey, params()],
-          queryFn: async ({ signal }) => this.fetchTasks(params(), signal),
-        })
-        .finally(done)
-    }
     return injectQuery(() => ({
       queryFn: async ({ signal }) => this.fetchTasks(params(), signal),
       queryKey: [...tasksKey, params()],

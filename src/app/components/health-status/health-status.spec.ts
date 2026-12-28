@@ -1,9 +1,6 @@
 import { provideHttpClient, withFetch } from '@angular/common/http'
 import { TestBed } from '@angular/core/testing'
-import {
-  provideAngularQuery,
-  QueryClient,
-} from '@tanstack/angular-query-experimental'
+import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query'
 
 import { HealthStatus } from './health-status'
 
@@ -13,10 +10,11 @@ describe('HealthStatus', () => {
       imports: [HealthStatus],
       providers: [
         provideHttpClient(withFetch()),
-        provideAngularQuery(
-          new QueryClient({
-            defaultOptions: { queries: { gcTime: 0, retry: false } },
-          })
+        provideTanStackQuery(
+          () =>
+            new QueryClient({
+              defaultOptions: { queries: { gcTime: 0, retry: false } },
+            })
         ),
       ],
     }).compileComponents()

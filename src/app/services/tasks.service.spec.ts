@@ -1,9 +1,6 @@
 import { PLATFORM_ID } from '@angular/core'
 import { TestBed } from '@angular/core/testing'
-import {
-  provideTanStackQuery,
-  QueryClient,
-} from '@tanstack/angular-query-experimental'
+import { provideTanStackQuery, QueryClient } from '@tanstack/angular-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { TasksService } from './tasks.service'
@@ -32,9 +29,10 @@ describe('TasksService', () => {
     TestBed.configureTestingModule({
       providers: [
         provideTanStackQuery(
-          new QueryClient({
-            defaultOptions: { queries: { gcTime: 0, retry: false } },
-          })
+          () =>
+            new QueryClient({
+              defaultOptions: { queries: { gcTime: 0, retry: false } },
+            })
         ),
         { provide: PLATFORM_ID, useValue: platform },
       ],

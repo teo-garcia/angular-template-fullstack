@@ -23,7 +23,7 @@ Part of the [@teo-garcia/stack](https://github.com/teo-garcia/stack) ecosystem
 | **Framework**    | Angular 22 with standalone components and signals         |
 | **Rendering**    | `@angular/ssr` with Express and zoneless change detection |
 | **UI**           | Tailwind CSS 4, Lucide Angular                            |
-| **Data**         | TanStack Query Angular adapter                            |
+| **Data**         | Stable TanStack Query Angular adapter                     |
 | **Type Safety**  | TypeScript with strict shared presets                     |
 | **Testing**      | Vitest, Playwright smoke e2e                              |
 | **Code Quality** | ESLint, Prettier, Husky, lint-staged                      |
@@ -160,7 +160,8 @@ and during server rendering. In the browser it uses a relative URL. On the
 server a relative URL does not resolve, and the request's `Host` header must not
 decide where the server calls, so `TasksService` calls `API_BASE_URL` directly
 (keeping any base path) and fails with the same `503` `ApiError` when it is
-unset.
+unset. Each server render gets its own query cache. Successful task queries
+transfer their cached data to the browser during hydration.
 
 The types come from the backend. `src/lib/api/schema.d.ts` is generated and
 committed; never edit it. After the backend API changes, regenerate it:

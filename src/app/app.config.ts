@@ -1,7 +1,6 @@
 import { provideHttpClient, withFetch } from '@angular/common/http'
 import {
   ApplicationConfig,
-  InjectionToken,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core'
 import {
@@ -10,26 +9,13 @@ import {
 } from '@angular/platform-browser'
 import { provideRouter } from '@angular/router'
 import {
+  defaultShouldDehydrateQuery,
   provideTanStackQuery,
   QueryClient,
-} from '@tanstack/angular-query-experimental'
-import { withDevtools } from '@tanstack/angular-query-experimental/devtools'
+} from '@tanstack/angular-query'
+import { withDevtools } from '@tanstack/angular-query-devtools'
 
 import { routes } from './app.routes'
-
-// Created by the injector, not at module level: the server builds one injector
-// per request, so visitors never share cached data.
-const QUERY_CLIENT = new InjectionToken<QueryClient>('QUERY_CLIENT', {
-  factory: () =>
-    new QueryClient({
-      defaultOptions: {
-        queries: {
-          retry: 1,
-          staleTime: 30_000,
-        },
-      },
-    }),
-})
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -38,7 +24,22 @@ export const appConfig: ApplicationConfig = {
     provideClientHydration(withEventReplay()),
     provideHttpClient(withFetch()),
     provideTanStackQuery(
-      QUERY_CLIENT,
+      // The factory gives each SSR request its own cache.
+      () =>
+        new QueryClient({
+          defaultOptions: {
+            dehydrate: {
+              // Health is read live after hydration, even when SSR resolved it.
+              shouldDehydrateQuery: (query) =>
+                query.meta?.['transferCache'] !== false &&
+                defaultShouldDehydrateQuery(query),
+            },
+            queries: {
+              retry: 1,
+              staleTime: 30_000,
+            },
+          },
+        }),
       withDevtools(() => ({
         buttonPosition: 'bottom-left',
       }))

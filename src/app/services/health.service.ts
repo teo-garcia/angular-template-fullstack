@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http'
 import { inject, Injectable } from '@angular/core'
-import { injectQuery } from '@tanstack/angular-query-experimental'
+import { injectQuery } from '@tanstack/angular-query'
 import { firstValueFrom } from 'rxjs'
 
 import { type HealthResponse, parseHealthResponse } from '../../lib/health'
@@ -10,6 +10,7 @@ export class HealthService {
   private readonly http = inject(HttpClient)
 
   readonly healthQuery = injectQuery(() => ({
+    meta: { transferCache: false },
     queryFn: () =>
       firstValueFrom(
         this.http.get<HealthResponse>('/api/health', {
